@@ -11,67 +11,144 @@ from config import db_session
 from db.models import Receipts, ReceiptItem, Product
 from parser import LentaParser, MagnitParser, VkusvillParser
 
-WASTE_SUBSTR_MAPPER = {
-    "; шт.": "",
-    "; кг.": "",
-    "; кг": "",
-    "вес": "",
-    "пл/ст":"",
-    "п/уп":"",
-    "пэт":"",
-    "уп":"",
-    "п/у":"",
-    "п/ст":"",
-    "фл/п":"",
-    "т/топ":""
+TAIL_UNIT_PATTERN = re.compile(
+    r"""
+    \s*[;,/]\s*                                  # Separator before the tail
+    (?:шт|кг)\.?                                 # unit
+    \s*$                                         # End of line
+    """,
+    re.IGNORECASE | re.VERBOSE
+)
+
+PACKAGING_PATTERN = re.compile(
+    r"""
+    (?<![а-яёa-z0-9])                            # Left boundary (not inside the word/number)
+    (?:
+        пл/ст|                                   
+        п/ст|                                    
+        п/уп|                                    
+        п/у|                                    
+        фл/п|                                 
+        т/топ|                                  
+        пэт|                                  
+        уп                                       
+    )
+    \.?                                          # Optional . after an abbreviation
+    (?![а-яёa-z])                                # Right boundary: disallow letters, allow digits ("st.0.44L")
+    """,
+    re.IGNORECASE | re.VERBOSE
+)
+
+
+UNIT_MAP = {
+    "l": "л",
+    "литр": "л",
+    "ml": "мл",
+    "kg": "кг",
+    "g": "г",
+    "гр": "г"
 }
 
-STANDARD_MEASURES_MAPPER = {"l": "л", "ml": "мл", "g": "г", "kg": "кг",
-                            }
 
-
-def replace_substrings(text: str, mapper: dict):
-    # Create a regex pattern from the dictionary keys
-    pattern = re.compile("|".join(map(re.escape, mapper.keys())))
-
-    # Replace matches using a lambda function lookup
-    return pattern.sub(lambda match: mapper[match.group(0)], text)
-
+MEASURE_PATTERN = re.compile(
+    r"""
+    (?<!\d)(?<!\d[.,])                           # Disallow a digit or "digit + dot/comma" at the beginning (allow "ст.0.44L" and "Молоко1л")
+    (?:(?P<mult>\d+)\s*[xх*×]\s*)?               # Optional multiplier (2х, 3*, 4 x)
+    (?P<value>\d+(?:[.,]\d+)?)                   # Main number (integer or decimal, using a . or , as a separator)
+    \s*                                          # Possible spaces before the unit of measurement
+    (?:
+    (?P<unit>                                    # Units of measurement (from longest to shortest)
+        литров|литра|литр|л|l|
+        миллилитров|миллилитра|мл|ml|
+        килограмм(?:а|ов)?|кг|kg|
+        грамм(?:а|ов)?|гр|г|g|
+        %|шт
+    )\.?
+    (?![а-яёa-z0-9]) 
+    |
+        (?P<pct>%)  
+    ) 
+                                    # The % symbol (works even when placed directly against text/numbers)
+    """,
+    re.IGNORECASE | re.VERBOSE
+)
 
 def reorder_product_measures(product_name: str):
-    pattern = r"\d+(?:[.,]\d+)?\s*(?:кг|г|kg|g|l|ml|л|мл|%)\s*"
+    """
+      Extracts weight, volume, quantity, and percentage measures from a product name,
+      normalizes their units, and moves them to the end of the string.
+
+      Args:
+          product_name: Raw product title (e.g., "Молоко 3,2% 1л.").
+
+      Returns:
+          Cleaned product title with standardized measures appended at the end.
+          Returns the normalized title as-is if no measures are found.
+
+      Examples:
+        reorder_product_measures("Сок 3х200мл яблочный")
+          'Сок яблочный 3 x 200 мл'
+      """
     extracted_weights = []
 
     def extract_and_replace(match):
-        # 1. Extract the found text and save it
-        found_text = match.group(0).replace(" ", "")
-        found_text = replace_substrings(found_text, STANDARD_MEASURES_MAPPER)
-        extracted_weights.append(found_text)
+        """Extracts and normalizes a detected weight/volume measurement,
+        stores it in `extracted_weights`, and replaces the match in the text with a space."""
+        mult = match.group("mult")
+        value = match.group("value").replace(",", ".")  # convert 2,5 -> 2,5
+        raw_unit  = (match.group("unit") or match.group("pct")).lower()
 
-        # 2. Return the replacement string
-        return ""
+        unit = UNIT_MAP.get(raw_unit, raw_unit)
 
-    # re.sub calls the function for every match it finds
-    modified_text = re.sub(pattern=pattern, repl=extract_and_replace,
-                           string=product_name, flags=re.IGNORECASE)
+        measure = f"{value} {unit}"
+        if mult:
+            measure = f"{mult} x {measure}"
+
+        extracted_weights.append(measure)
+        return " "
+
+    modified_text = MEASURE_PATTERN.sub(extract_and_replace, product_name)
+
+    # remove double spaces that could appear after replacing with " "
+    modified_text = " ".join(modified_text.split())
+    if not extracted_weights:
+        return modified_text
+
     measures = " ".join(extracted_weights)
-    return modified_text + " " + measures
-
+    return f"{modified_text} {measures}".strip()
 
 
 def normalize_product_name(value: str) -> str:
-    value = value.lower()
+    """
+       Performs full normalization of a product name for matching and deduplication.
 
-    # remove waste characters
-    value = replace_substrings(value,mapper=WASTE_SUBSTR_MAPPER)
+       Applies the following transformations sequentially:
+       1. Converts text to lowercase, replaces 'ё' with 'е',
+       removes all types of quotation marks and trims surrounding whitespace.
+       2. Strips trailing accounting units (e.g., "; шт.", "; уп.").
+       3. Removes unnecessary packaging type markers (e.g., "пэт", "п/уп").
+       4. Extracts, standardizes, and moves all measures (weight, volume, %) to the end.
+
+       Args:
+           value: Raw product name.
+
+       Returns:
+           Cleaned and standardized product name.
+
+       Examples:
+       """
+
+    value = value.lower().replace("ё", "е")
+    value = TAIL_UNIT_PATTERN.sub("", value)
+    value = PACKAGING_PATTERN.sub(" ", value)
+
+    #remove ""
+    value = re.sub(r"""["'«»„“”]""", "", value)
 
     # move all measures (kilo, liter, % to the end of string)
     value = reorder_product_measures(value)
 
-    #remove extra space
-    value = re.sub(r"\s+", " ", value)
-
-    return value
+    return value.strip()
 
 def get_product_id_dict(db: Session):
     stmt = select(Product.name, Product.id)
