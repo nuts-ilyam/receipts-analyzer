@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from llm.product_matching import get_matched_product_id
 from ml.utils import get_category
-from config import db_session
+from core.config import db_session
 from db.models import Receipts, ReceiptItem, Product
-from parser import LentaParser, MagnitParser, VkusvillParser
-from regex_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN
+from receipts.parser import LentaParser, MagnitParser, VkusvillParser
+from receipts.regex_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN
 
 
 def reorder_product_measures(product_name: str):

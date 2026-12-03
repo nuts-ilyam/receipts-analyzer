@@ -2,7 +2,7 @@ from typing import List
 
 from imap_tools import MailBox, AND, MailMessage
 
-from logging_utils import time_logging
+from core.logging_utils import time_logging
 
 
 class EmailClient:

@@ -1,6 +1,6 @@
 .env
 NOTES
-DEBUG_FILE.py
+scripts/
 .venv/
 .idea/
 __pycache__
