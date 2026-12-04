@@ -2,7 +2,7 @@ import logging
 
 from openai.types.chat import ChatCompletionSystemMessageParam, ChatCompletionUserMessageParam, ChatCompletion
 
-from config import db_session
+from core.config import db_session
 from sqlalchemy import text, func, select
 import json
 
@@ -10,8 +10,8 @@ from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE
 from llm.utils import response_format, user_prompt, system_prompt
 from db.models import Product
 from openai import OpenAI
-from config import settings
-from logging_utils import time_logging
+from core.config import settings
+from core.logging_utils import time_logging
 
 logger = logging.getLogger(__name__)
 

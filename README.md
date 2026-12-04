@@ -1,14 +1,15 @@
 # Receipts Analyzer
 Receipts Analyzer is a backend application for collecting and analyzing electronic receipts received via email.
-The application retrieves emails using IMAP, extracts receipt HTML content, parses purchase information, and stores the results in PostgreSQL.
-
+It retrieves unread emails using IMAP, parses receipt HTML formats (Lenta, Magnit, Vkusvill), normalizes product names, and stores receipts and items in PostgreSQL.
+New products may be matched to existing products with PostgreSQL trigram search and an OpenAI-compatible LLM; unmatched products are onboarded with category assignment.
 ### Features
 - Retrieve electronic receipts from email via IMAP
 - Parse receipt HTML using BeautifulSoup and extract purchase information, including product names, quantities, and prices
 - Store parsed receipts in PostgreSQL
-- Provide access to receipt data through a FastAPI REST API
+- Start mailbox synchronization through the FastAPI endpoint `POST /receipts/imap_sync`
+- Categorize newly onboarded products using the saved classifier and keyword rules
 
-### Архитектура
+### Architecture
 
 ```mermaid
 flowchart TD
@@ -18,6 +19,10 @@ flowchart TD
     Mailbox[Email provider]
     EmailParser[Email parser]
     HTMLParser[Receipt HTML parser]
+    Normalize[Product name normalization]
+    Match{Trigram candidates +<br/>LLM product match}
+    Onboarding[Product onboarding]
+    Categorize[ML classifier + keyword rules<br/>for new products]
     DB[(PostgreSQL)]
 
     Client --> API
@@ -25,12 +30,18 @@ flowchart TD
     IMAP <--> Mailbox
     IMAP --> EmailParser
     EmailParser --> HTMLParser
-    HTMLParser --> DB
-    API <--> DB
+    HTMLParser --> Normalize
+    Normalize --> Match
+    
+    Match --> |Matched| DB 
+    Match --> |Not matched| Onboarding 
+    Onboarding --> Categorize
+    Categorize --> DB
+    API --> DB
 ```
 
 ### Tech Stack
-Python, FastAPI , PostgreSQL , SQLAlchemy , Alembic , Pydantic , IMAP , BeautifulSoup, Uvicorn 
+Python 3.13, FastAPI, PostgreSQL, SQLAlchemy, Alembic, Pydantic Settings, imap-tools, BeautifulSoup, OpenAI SDK, Uvicorn
 
 ## Getting Started Locally
 
@@ -57,7 +68,7 @@ Dependencies installation
 ```bash
 pip install -r requirements.txt
 ```
-Create `.env` file and copy data from `env.example` file.
+Create `.env` file and copy the variables from `.env.example`.
 ```
 db connection variables
 DB_HOST=
