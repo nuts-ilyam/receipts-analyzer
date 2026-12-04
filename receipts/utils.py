@@ -10,7 +10,8 @@ from ml.utils import get_category
 from core.config import db_session
 from db.models import Receipts, ReceiptItem, Product
 from receipts.parser import LentaParser, MagnitParser, VkusvillParser
-from receipts.regex_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN
+from receipts.regex_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN, \
+    BROKEN_SHORT_TAIL_PATTERN
 
 
 def reorder_product_measures(product_name: str):
@@ -80,13 +81,17 @@ def normalize_product_name(value: str) -> str:
 
     value = value.lower().replace("ё", "е")
     value = TAIL_UNIT_PATTERN.sub("", value)
-    value = PACKAGING_PATTERN.sub(" ", value)
 
-    #remove ""
-    value = re.sub(r"""["'«»„“”]""", "", value)
+    value = BROKEN_SHORT_TAIL_PATTERN.sub("", value)
+    value = re.sub(r"[()]", " ", value)
+
+    value = PACKAGING_PATTERN.sub(" ", value)
 
     # move all measures (kilo, liter, % to the end of string)
     value = reorder_product_measures(value)
+
+    #remove ""
+    value = re.sub(r"""["'«»„“”,]""", "", value)
 
     return value.strip()
 
