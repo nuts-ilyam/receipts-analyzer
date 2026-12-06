@@ -11,7 +11,7 @@ from llm.utils import response_format, user_prompt, system_prompt
 from db.models import Product
 from openai import OpenAI
 from core.config import settings
-from core.logging_utils import time_logging
+from core.logging import time_logging
 
 logger = logging.getLogger(__name__)
 
