@@ -3,7 +3,7 @@ from starlette.responses import JSONResponse
 from core.config import engine, settings
 from db.models import Base
 from imap.client import EmailClient
-from receipts.utils import run_email_processing
+from receipts.service import run_email_processing
 
 # 1. Создаем экземпляр приложения
 app = FastAPI()
