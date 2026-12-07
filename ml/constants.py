@@ -1,7 +1,7 @@
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "product_classifier_lr.joblib"
-MIN_CONFIDENCE = 0.1
+MIN_CONFIDENCE = 0.3
 
 CATEGORY_KEYWORDS = {
     "Молочные продукты": [
@@ -128,7 +128,7 @@ CATEGORY_KEYWORDS = {
         "ролл",
 
     ],
-    "Рыбы и морепродукты": [
+    "Рыба и морепродукты": [
         "сельдь",
         "икра",
         "крабовые палочки",

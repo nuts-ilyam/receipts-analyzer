@@ -1,24 +1,37 @@
 import re
 
+BROKEN_SHORT_TAIL_PATTERN = re.compile(r"\(\s*[а-яёa-z]{1,3}\s*$", re.IGNORECASE)
+
 TAIL_UNIT_PATTERN = re.compile(
     r"""
-    \s*[;,/]\s*                                  # Separator before the tail
-    (?:шт|кг)\.?                                 # unit
-    \s*$                                         # End of line
+    (?:
+        \s*[;,/]\s*                     # Separator before the tail
+            (?:шт|кг)\.?                # unit
+        |
+        \.?\s*[:;]\s*\d+                # ": 24", ":24" 
+    )
+    \s*$                             # End of line
     """,
     re.IGNORECASE | re.VERBOSE
 )
+
 PACKAGING_PATTERN = re.compile(
     r"""
     (?<![а-яёa-z0-9])                            # Left boundary (not inside the word/number)
     (?:
-        пл/ст|                                   
-        п/ст|                                    
-        п/уп|                                    
-        п/у|                                    
-        фл/п|                                 
-        т/топ|                                  
-        пэт|                                  
+        пл/ст|                                   # пластиковый стакан
+        п/ст|                                    # пластиковый стакан
+        п/уп|                                    # пластиковая упаковка
+        п/у|                                     # 
+        д/п|                                     # Дой-пак
+        фл/п|                                    # флоу-пак
+        т/топ|                                   # tetra-top
+        ж[/\\]б|
+        пэт|
+        к/уп|                                    # картонная упаковка
+        к/у|                                     # картонная упаковка
+        пл/бут|                                  # пластиковая бутылка
+        с\s+кл|                                  # с ключок
         уп                                       
     )
     \.?                                          # Optional . after an abbreviation

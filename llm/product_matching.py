@@ -93,7 +93,12 @@ def get_matched_product_id(product_name: str) -> int | None:
 
     try:
         content_json = json.loads(content)
-        return content_json.get('product_id')
+        confidence = float(content_json.get('confidence', 0))
+        if confidence > LLM_CONFIDENCE_THRESHOLD:
+            return content_json.get('product_id')
+
     except json.JSONDecodeError:
         logger.warning(f'Invalid JSON from LLM for {product_name}: {content}')
-        return None
+
+
+    return None
