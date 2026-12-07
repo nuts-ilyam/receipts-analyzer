@@ -37,7 +37,7 @@ def get_category(product_name: str) -> str|None:
     cat_ml = get_category_by_lr_clf(product_name)
     cat_rule = get_category_by_rules(product_name)
     logger.info(f"{product_name}: ML -> {cat_ml},Rules -> {cat_rule}")
-    if (cat_ml == cat_rule) | (cat_rule is None):
+    if cat_ml:
         return cat_ml
-    else:
-        return None
+
+    return cat_rule
