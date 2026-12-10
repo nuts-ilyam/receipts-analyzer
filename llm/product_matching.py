@@ -6,7 +6,7 @@ from core.config import db_session
 from sqlalchemy import text, func, select
 import json
 
-from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE
+from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE, LLM_CONFIDENCE_THRESHOLD
 from llm.prompts import user_prompt, system_prompt
 from llm.schemas import response_format
 from db.models import Product
@@ -50,7 +50,7 @@ def prepare_user_prompt(product_name: str, candidates: dict[int, str]) -> str:
 
 @time_logging("Requesting LLM")
 def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion | None:
-    logger.debug(f"Requesting the model {settings.llm.llm_model_name} at {settings.llm.llm_base_url} for"
+    logger.debug(f"Requesting the model {settings.llm.llm_model_name} at {settings.llm.llm_base_url} for "
                  f"product={product_name}.")
     client = OpenAI(
         base_url=settings.llm.llm_base_url,
