@@ -10,7 +10,7 @@ from ml.utils import get_category
 from core.config import db_session
 from db.models import Receipts, ReceiptItem, Product
 from receipts.parser import LentaParser, MagnitParser, VkusvillParser
-from receipts.regex_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN, \
+from receipts.normalization_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN, \
     BROKEN_SHORT_TAIL_PATTERN
 
 

@@ -7,11 +7,12 @@ from sqlalchemy import text, func, select
 import json
 
 from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE
-from llm.utils import response_format, user_prompt, system_prompt
+from llm.prompts import user_prompt, system_prompt
+from llm.schemas import response_format
 from db.models import Product
 from openai import OpenAI
 from core.config import settings
-from core.logging_utils import time_logging
+from core.logging import time_logging
 
 logger = logging.getLogger(__name__)
 
