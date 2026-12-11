@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
+
 class DatabaseSettings(BaseSettings):
     db_host: str
     db_port: int
@@ -16,7 +17,7 @@ class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_PATH, extra="ignore")
 
     @property
-    def     database_url(self):
+    def database_url(self):
         return (
             f"postgresql+psycopg://"
             f"{self.db_user}:{self.db_password}"
@@ -37,6 +38,7 @@ class IMAPSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=ENV_PATH, extra="ignore")
 
+
 class LLMSettings(BaseSettings):
     llm_api_key: str
     llm_base_url: str
@@ -48,6 +50,7 @@ class Settings:
     db = DatabaseSettings()
     mail = IMAPSettings()
     llm = LLMSettings()
+
 
 settings = Settings()
 

@@ -16,6 +16,7 @@ def read_root():
 @app.post("/receipts/imap_sync",
           status_code=status.HTTP_200_OK,
           summary="Start sync process with imap")
+
 def sync_imap_receipts():
     email_client = EmailClient(
         host=settings.mail.imap_host,

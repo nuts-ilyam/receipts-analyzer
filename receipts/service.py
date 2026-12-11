@@ -1,109 +1,20 @@
-import re
+import logging
 from typing import List
 
 from imap_tools import MailMessage
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from db.crud import receipt_exist, insert_receipt, insert_receipt_items, insert_product
 from llm.product_matching import get_matched_product_id
 from ml.utils import get_category
 from core.config import db_session
-from db.models import Receipts, ReceiptItem, Product
+from db.models import Product
 from receipts.parser import LentaParser, MagnitParser, VkusvillParser
-from receipts.normalization_patterns import TAIL_UNIT_PATTERN, PACKAGING_PATTERN, UNIT_MAP, MEASURE_PATTERN, \
-    BROKEN_SHORT_TAIL_PATTERN
 
-
-def reorder_product_measures(product_name: str):
-    """
-      Extracts weight, volume, quantity, and percentage measures from a product name,
-      normalizes their units, and moves them to the end of the string.
-
-      Args:
-          product_name: Raw product title (e.g., "Молоко 3,2% 1л.").
-
-      Returns:
-          Cleaned product title with standardized measures appended at the end.
-          Returns the normalized title as-is if no measures are found.
-
-      Examples:
-        reorder_product_measures("Сок 3х200мл яблочный")
-          'Сок яблочный 3 x 200 мл'
-      """
-    extracted_weights = []
-
-    def extract_and_replace(match):
-        """Extracts and normalizes a detected weight/volume measurement,
-        stores it in `extracted_weights`, and replaces the match in the text with a space."""
-        mult = match.group("mult")
-        value = match.group("value").replace(",", ".")  # convert 2,5 -> 2,5
-        raw_unit  = (match.group("unit") or match.group("pct")).lower()
-
-        unit = UNIT_MAP.get(raw_unit, raw_unit)
-
-        measure = f"{value} {unit}"
-        if mult:
-            measure = f"{mult} x {measure}"
-
-        extracted_weights.append(measure)
-        return " "
-
-    modified_text = MEASURE_PATTERN.sub(extract_and_replace, product_name)
-
-    # remove double spaces that could appear after replacing with " "
-    modified_text = " ".join(modified_text.split())
-    if not extracted_weights:
-        return modified_text
-
-    measures = " ".join(extracted_weights)
-    return f"{modified_text} {measures}".strip()
-
-
-def normalize_product_name(value: str) -> str:
-    """
-       Performs full normalization of a product name for matching and deduplication.
-
-       Applies the following transformations sequentially:
-       1. Converts text to lowercase, replaces 'ё' with 'е',
-       removes all types of quotation marks and trims surrounding whitespace.
-       2. Strips trailing accounting units (e.g., "; шт.", "; уп.").
-       3. Removes unnecessary packaging type markers (e.g., "пэт", "п/уп").
-       4. Extracts, standardizes, and moves all measures (weight, volume, %) to the end.
-
-       Args:
-           value: Raw product name.
-
-       Returns:
-           Cleaned and standardized product name.
-
-       Examples:
-       """
-
-    value = value.lower().replace("ё", "е")
-    value = TAIL_UNIT_PATTERN.sub("", value)
-
-    value = BROKEN_SHORT_TAIL_PATTERN.sub("", value)
-    value = re.sub(r"[()]", " ", value)
-
-    value = PACKAGING_PATTERN.sub(" ", value)
-
-    # move all measures (kilo, liter, % to the end of string)
-    value = reorder_product_measures(value)
-
-    #remove ""
-    value = re.sub(r"""["'«»„“”,]""", "", value)
-
-    return value.strip()
-
-def get_product_id_dict(db: Session):
-    stmt = select(Product.name, Product.id)
-    result = db.execute(stmt)
-    product_id_dict = {row.name: row.id for row in result}
-    return product_id_dict
-
+logger = logging.getLogger(__name__)
 
 def get_parser(msg: MailMessage):
-    ## need to transform using mailsender attr
     header = msg.subject
     if "Лента" in header:
         parser = LentaParser(msg.html)
@@ -119,64 +30,58 @@ def get_parser(msg: MailMessage):
 def run_email_processing(messages: List[MailMessage]):
     counter = 0
 
-    for mes in messages:
-        parser = get_parser(mes)
-
-        if parser is None:
-            continue
-
-        html = mes.html
-
-        parser_receipt = parser.get_parsed_receipt()
-        new_receipt = Receipts(purchase_date=parser_receipt.purchase_datetime,
-                               raw_html=html,
-                               store_name=parser_receipt.store,
-                               store_address=parser_receipt.address,
-                               total_price=parser_receipt.total)
-
-        products = parser_receipt.items
-        with db_session() as db:
-
-            stmt = select(Receipts).where(Receipts.purchase_date == parser_receipt.purchase_datetime,
-                                          Receipts.store_name == parser_receipt.store).exists()  #
-            is_exist = db.scalar(select(stmt))
-
-            if not is_exist:
-                db.add(new_receipt)
-                db.commit()
-
-                product_id_dict = get_product_id_dict(db)
-
-                for product in products:
-                    norm_product_name = normalize_product_name(product.name)
-
-                    if norm_product_name in product_id_dict:
-                        product_id = product_id_dict[norm_product_name]
-                    else:
-                        product_id = get_matched_product_id(norm_product_name)
-                        if not product_id:
-                            new_product = Product(
-                                name=norm_product_name,
-                                category=get_category(norm_product_name)
-                            )
-                            db.add(new_product)
-                            db.commit()
-                            product_id = new_product.id
-                            product_id_dict[norm_product_name] = product_id
-
-                    new_receipt_item = ReceiptItem(
-                        raw_product_name=product.name,
-                        norm_product_name=norm_product_name,
-                        product_id=product_id,
-                        quantity=product.quantity,
-                        price=product.total,
-                        receipt_id=new_receipt.id,
-
-                    )
-
-                    db.add(new_receipt_item)
-                db.commit()
-
-                counter += 1
+    for message in messages:
+        result = process_message(message)
+        if result:
+            counter += 1
 
     return counter
+
+
+def get_product_ids_by_name(session: Session, names: List) -> dict:
+    stmt = select(Product.name, Product.id).where(Product.name.in_(names))
+    existing_products = session.execute(stmt).all()
+    return {name: product_id for name, product_id in existing_products}
+
+
+def resolve_unmatched_product_id(session, unmatched_name):
+    product_id = get_matched_product_id(unmatched_name)
+    if not product_id:
+        product_id = create_product(session, unmatched_name)
+
+    return product_id
+
+
+def process_message(message) -> bool:
+    parser = get_parser(message)
+
+    if parser is None:
+        return False
+
+    parsed_receipt = parser.get_parsed_receipt()
+    with db_session() as db:
+        exist = receipt_exist(db, store=parsed_receipt.store,
+                                 purchase_datetime=parsed_receipt.purchase_datetime)
+        if exist:
+            logger.info(f'Receipt with {parsed_receipt.store}, '
+                        f' {parsed_receipt.purchase_datetime} already exists.')
+            return False
+
+        receipt_id = insert_receipt(db, parsed_receipt, message.html)
+        names = [item.norm_name for item in parsed_receipt.items]
+        product_ids = get_product_ids_by_name(db, names)
+        unmatched_names = names - product_ids.keys()
+        for name in unmatched_names:
+            product_ids[name] = resolve_unmatched_product_id(db, name)
+
+        insert_receipt_items(session=db, receipt_id=receipt_id,
+                             items=parsed_receipt.items, product_ids=product_ids)
+        logger.info(f'All Items commited for receipt_id={receipt_id}')
+        db.commit()
+    return True
+
+
+def create_product(session, product_name) -> int:
+    category = get_category(product_name)
+    new_product_id = insert_product(session, product_name, category)
+    return new_product_id

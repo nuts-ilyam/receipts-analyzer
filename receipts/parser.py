@@ -1,16 +1,18 @@
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from bs4 import BeautifulSoup
+from receipts.normalization import normalize_product_name
 
 
 @dataclass
 class Item:
-    name: str
+    raw_name: str
     quantity: Decimal
     unit_price: Decimal
     total: Decimal
+    norm_name: str
 
 
 @dataclass
@@ -118,10 +120,11 @@ class LentaParser(Parser):
                 if not match:
                     continue
 
-                items.append(Item(name=name,
+                items.append(Item(raw_name=name,
                                   quantity=Decimal(match.group(1)),
                                   unit_price=Decimal(match.group(2)),
-                                  total=Decimal(right)))
+                                  total=Decimal(right),
+                                  norm_name=normalize_product_name(name)))
 
                 break
 
@@ -184,10 +187,11 @@ class MagnitParser(Parser):
             except Exception:
                 continue
 
-            products.append(Item(name=name,
+            products.append(Item(raw_name=name,
                                  quantity=quantity,
                                  unit_price=unit_price,
-                                 total=total))
+                                 total=total,
+                                 norm_name=normalize_product_name(name)))
 
         return products
 
@@ -279,9 +283,10 @@ class VkusvillParser(Parser):
             ).strip()
 
 
-            products.append(Item(name=name,
+            products.append(Item(raw_name=name,
                                  quantity=quantity,
                                  unit_price=unit_price,
-                                 total=total))
+                                 total=total,
+                                 norm_name=normalize_product_name(name)))
 
         return products
