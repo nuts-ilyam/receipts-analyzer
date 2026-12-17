@@ -1,4 +1,5 @@
 import logging
+from functools import lru_cache
 
 from ml.category_classifier import ProductClassifier
 from ml.constants import CATEGORY_KEYWORDS, MODEL_PATH, MIN_CONFIDENCE
@@ -15,6 +16,9 @@ def get_category_by_rules(product_name: str) -> str | None:
 
     return None
 
+@lru_cache(maxsize=1)
+def get_product_classifier() -> ProductClassifier:
+    return ProductClassifier(MODEL_PATH, min_confidence=MIN_CONFIDENCE)
 
 def get_category_by_lr_clf(product_name: str):
     """
@@ -22,9 +26,9 @@ def get_category_by_lr_clf(product_name: str):
     :param product_name:
     :return:
     """
-    classifier = ProductClassifier(MODEL_PATH, min_confidence=MIN_CONFIDENCE)
+    classifier = get_product_classifier()
     cat, conf = classifier.predict_category(product_name)
-    print(f"{product_name} -> {cat} ({conf:.2f})")
+    logger.info(f"{product_name} -> {cat} with confidence=({conf:.2f})")
     return cat
 
 
@@ -36,7 +40,7 @@ def get_category(product_name: str) -> str|None:
     """
     cat_ml = get_category_by_lr_clf(product_name)
     cat_rule = get_category_by_rules(product_name)
-    logger.info(f"{product_name}: ML -> {cat_ml},Rules -> {cat_rule}")
+    logger.info(f"{product_name}: ML -> {cat_ml}, Rules -> {cat_rule}")
     if cat_ml:
         return cat_ml
 
