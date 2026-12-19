@@ -18,8 +18,6 @@ logger = logging.getLogger(__name__)
 
 def get_llm_candidates(search_product_name: str) -> dict[int, str] | None:
     with db_session() as db:
-        db.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm;"))
-        db.commit()
 
         score_col = func.similarity(Product.name, search_product_name).label("score")
 
