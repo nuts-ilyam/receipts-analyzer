@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from db.crud import receipt_exist, insert_receipt, insert_receipt_items, insert_product
 from llm.product_matching import get_matched_product_id
 from ml.utils import get_category
-from core.config import db_session
+from db.session import db_session
 from db.models import Product
 from receipts.parser import LentaParser, MagnitParser, VkusvillParser
 
