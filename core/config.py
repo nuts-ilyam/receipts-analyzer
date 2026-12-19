@@ -42,7 +42,7 @@ class IMAPSettings(BaseSettings):
 class LLMSettings(BaseSettings):
     llm_api_key: str
     llm_base_url: str
-    llm_model_name: str
+    llm_model_name: list[str]
     model_config = SettingsConfigDict(env_file=ENV_PATH, extra="ignore")
 
 
