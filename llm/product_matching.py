@@ -2,7 +2,6 @@ import logging
 
 from openai.types.chat import ChatCompletionSystemMessageParam, ChatCompletionUserMessageParam, ChatCompletion
 
-from core.config import db_session
 from sqlalchemy import text, func, select
 import json
 
@@ -11,7 +10,7 @@ from llm.prompts import user_prompt, system_prompt
 from llm.schemas import response_format
 from db.models import Product
 from openai import OpenAI
-from core.config import settings
+from db.session import settings, db_session
 from core.logging import time_logging
 
 logger = logging.getLogger(__name__)
@@ -56,7 +55,7 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
     )
     try:
         response = client.chat.completions.create(
-            model=settings.llm.llm_model_name,
+            model=settings.llm.llm_model_name[0],
             response_format=response_format,
             messages=[
                 ChatCompletionSystemMessageParam(role="system", content=system_prompt),
@@ -67,11 +66,14 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
                                                )),
             ],
             temperature=MODEL_TEMPERATURE,
+            extra_body={
+                "models": settings.llm.llm_model_name[1:],
+            }
         )
 
     except Exception as e:
         logger.exception(f"Exception while requesting LLM: {e}")
-        response = None
+        raise
 
     return response
 
@@ -97,6 +99,6 @@ def get_matched_product_id(product_name: str) -> int | None:
 
     except json.JSONDecodeError:
         logger.warning(f'Invalid JSON from LLM for {product_name}: {content}')
-
+        raise
 
     return None

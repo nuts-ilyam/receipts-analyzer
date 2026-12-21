@@ -6,7 +6,7 @@ from alembic import context
 
 from db.models import Base
 
-from core.config import settings
+from db.session import settings
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
