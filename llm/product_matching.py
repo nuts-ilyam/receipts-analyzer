@@ -7,7 +7,7 @@ import json
 
 from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE, LLM_CONFIDENCE_THRESHOLD
 from llm.prompts import user_prompt, system_prompt
-from llm.schemas import response_format
+from llm.schemas import response_format, CandidateMatch
 from db.models import Product
 from openai import OpenAI
 from db.session import settings, db_session
@@ -46,7 +46,7 @@ def prepare_user_prompt(product_name: str, candidates: dict[int, str]) -> str:
 
 
 @time_logging("Requesting LLM")
-def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion | None:
+def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion:
     logger.debug(f"Requesting the model {settings.llm.llm_model_name} at {settings.llm.llm_base_url} for "
                  f"product={product_name}.")
     client = OpenAI(
@@ -70,7 +70,7 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
 
     except Exception as e:
         logger.exception(f"Exception while requesting LLM: {e}")
-        response = None
+        raise
 
     return response
 
@@ -82,20 +82,21 @@ def get_matched_product_id(product_name: str) -> int | None:
 
     response = request_llm(product_name, candidates=llm_candidates_dict)
     if not response or not response.choices:
-        return None
+        raise ValueError("LLM returned empty response")
 
     content = response.choices[0].message.content
     if not content:
+        raise ValueError("LLM returned empty content")
+
+    match = CandidateMatch.model_validate_json(content)
+
+    if match.product_id is None:
         return None
 
-    try:
-        content_json = json.loads(content)
-        confidence = float(content_json.get('confidence', 0))
-        if confidence > LLM_CONFIDENCE_THRESHOLD:
-            return content_json.get('product_id')
+    if match.product_id not in llm_candidates_dict:
+        raise ValueError("LLM returned an unknown product ID")
 
-    except json.JSONDecodeError:
-        logger.warning(f'Invalid JSON from LLM for {product_name}: {content}')
+    if match.confidence < LLM_CONFIDENCE_THRESHOLD:
+        return None
 
-
-    return None
+    return match.product_id
