@@ -11,7 +11,7 @@ class Item:
     raw_name: str
     quantity: Decimal
     unit_price: Decimal
-    total: Decimal
+    total_item_price: Decimal
     norm_name: str
 
 
@@ -123,7 +123,7 @@ class LentaParser(Parser):
                 items.append(Item(raw_name=name,
                                   quantity=Decimal(match.group(1)),
                                   unit_price=Decimal(match.group(2)),
-                                  total=Decimal(right),
+                                  total_item_price=Decimal(right),
                                   norm_name=normalize_product_name(name)))
 
                 break
@@ -190,7 +190,7 @@ class MagnitParser(Parser):
             products.append(Item(raw_name=name,
                                  quantity=quantity,
                                  unit_price=unit_price,
-                                 total=total,
+                                 total_item_price=total,
                                  norm_name=normalize_product_name(name)))
 
         return products
@@ -286,7 +286,7 @@ class VkusvillParser(Parser):
             products.append(Item(raw_name=name,
                                  quantity=quantity,
                                  unit_price=unit_price,
-                                 total=total,
+                                 total_item_price=total,
                                  norm_name=normalize_product_name(name)))
 
         return products
