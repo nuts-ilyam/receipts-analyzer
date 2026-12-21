@@ -84,4 +84,5 @@ def process_message(message) -> bool:
 def create_product(session, product_name) -> int:
     category = get_category(product_name)
     new_product_id = insert_product(session, product_name, category)
+    logger.info(f"""Product='{product_name}' created with id{new_product_id}.""")
     return new_product_id
