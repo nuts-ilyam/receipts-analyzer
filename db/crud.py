@@ -2,14 +2,33 @@ import logging
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from datetime import datetime
 
 from db.models import ReceiptItem, Receipts, Product
-from receipts.parser import ParsedReceipt
+from receipts.parser import ParsedReceipt, Item
 
 logger = logging.getLogger(__name__)
 
 
-def insert_receipt_items(session, receipt_id, items, product_ids):
+def insert_receipt_items(
+        session:Session,
+        receipt_id: int,
+        items: list[Item],
+        product_ids: dict[str, int]) -> None:
+    """Insert receipt items into the current database transaction.
+
+    Args:
+        session: Active SQLAlchemy session.
+        receipt_id: ID of the associated receipt.
+        items: Parsed receipt items.
+        product_ids: Mapping of normalized product names to product IDs.
+
+    Raises:
+        KeyError: If a normalized product name is missing from product_ids.
+
+    Notes:
+        Flushes pending changes. The caller manages the transaction.
+    """
     for item in items:
         product_id=product_ids[item.norm_name]
         session.add(ReceiptItem(
@@ -24,7 +43,24 @@ def insert_receipt_items(session, receipt_id, items, product_ids):
     session.flush()
 
 
-def insert_receipt(session, receipt: ParsedReceipt, html):
+def insert_receipt(
+        session: Session,
+        receipt: ParsedReceipt,
+        html: str) -> int:
+    """Insert a receipt and return its generated ID.
+
+    Args:
+        session: Active SQLAlchemy session.
+        receipt: Parsed receipt containing purchase details.
+        html: Original receipt HTML.
+
+    Returns:
+        ID of the inserted receipt.
+
+    Notes:
+        Flushes the session to obtain the generated ID.
+        Transaction commits are managed by the caller.
+    """
     new_receipt = Receipts(purchase_date=receipt.purchase_datetime,
                            raw_html=html,
                            store_name=receipt.store,
@@ -37,7 +73,20 @@ def insert_receipt(session, receipt: ParsedReceipt, html):
     return new_receipt.id
 
 
-def receipt_exist(session: Session, purchase_datetime, store) -> bool:
+def receipt_exist(
+        session: Session,
+        purchase_datetime: datetime,
+        store: str) -> bool:
+    """Check whether a receipt already exists.
+    Args:
+        session: Active SQLAlchemy session.
+        purchase_datetime: Date and time of the purchase.
+        store: Store name.
+
+    Returns:
+        True if a receipt with the given store and purchase
+        datetime exists, otherwise False.
+    """
     stmt = select(Receipts).where(
         Receipts.purchase_date == purchase_datetime,
         Receipts.store_name == store).exists()  #
@@ -45,7 +94,24 @@ def receipt_exist(session: Session, purchase_datetime, store) -> bool:
     return bool(session.scalar(select(stmt)))
 
 
-def insert_product(session, product_name, category) -> int:
+def insert_product(
+        session: Session,
+        product_name: str,
+        category: str | None ) -> int:
+    """Insert a product into the product catalog.
+
+    Args:
+        session: Active SQLAlchemy session.
+        product_name: Normalized product name.
+        category: Assigned product category, if available.
+
+    Returns:
+        ID of the inserted product.
+
+    Notes:
+        Flushes the session to obtain the generated ID.
+        Transaction commits are managed by the caller.
+    """
     new_product = Product(name=product_name,
                           category=category)
     session.add(new_product)

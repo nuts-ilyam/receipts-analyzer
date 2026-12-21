@@ -15,6 +15,7 @@ Base = declarative_base(metadata=metadata)
 
 
 class Receipts(Base):
+    """Represent an electronic receipt and its purchase details."""
     __tablename__ = "receipts"
     id = Column(Integer, primary_key=True)
     purchase_date = Column(DateTime)
@@ -26,6 +27,7 @@ class Receipts(Base):
 
 
 class Product(Base):
+    """Represent a canonical product in the product catalog."""
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True)
@@ -37,6 +39,7 @@ class Product(Base):
     # brand
 
 class ReceiptItem(Base):
+    """Represent an individual product position in a receipt."""
     __tablename__ = "receipt_items"
     id = Column(Integer, primary_key=True)
     product_id = Column(Integer, ForeignKey("products.id"))
