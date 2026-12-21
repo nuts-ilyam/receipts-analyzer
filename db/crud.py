@@ -36,7 +36,7 @@ def insert_receipt_items(
             product_id=product_id,
             norm_product_name=item.norm_name,
             quantity=item.quantity,
-            price=item.unit_price,
+            price=item.total_item_price,
             receipt_id=receipt_id
         ))
         logger.info(f'New item {item.norm_name} with product_id={product_id} added.')
