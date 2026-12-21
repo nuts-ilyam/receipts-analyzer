@@ -1,4 +1,4 @@
-from contextlib import contextmanager, AbstractContextManager
+from contextlib import contextmanager
 from typing import Iterator
 
 from sqlalchemy import create_engine
@@ -35,7 +35,7 @@ def get_db() -> Iterator[Session]:
 
 
 @contextmanager
-def db_session() -> ContextManager[Session]:
+def db_session() -> Iterator[Session]:
     """Provide a database session within a context manager.
 
     Yields:
@@ -45,4 +45,4 @@ def db_session() -> ContextManager[Session]:
         The session is closed when the context exits.
         Transaction commits are managed by the caller.
     """
-    return get_db()
+    yield from get_db()
