@@ -9,7 +9,8 @@ class CandidateMatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     product_id: int | None = Field(
-        description="The ID of the duplicated product from the suggested list of candidates, or null if no duplicate"
+        gt=0,
+        description="A positive product ID from the suggested list of candidates, or null if no duplicate"
     )
     confidence: float = Field(
         ge=0.0,
