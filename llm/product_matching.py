@@ -55,7 +55,7 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
     )
     try:
         response = client.chat.completions.create(
-            model=settings.llm.llm_model_name,
+            model=settings.llm.llm_model_name[0],
             response_format=response_format,
             messages=[
                 ChatCompletionSystemMessageParam(role="system", content=system_prompt),
@@ -66,6 +66,9 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
                                                )),
             ],
             temperature=MODEL_TEMPERATURE,
+            extra_body={
+                "models": settings.llm.llm_model_name[1:],
+            }
         )
 
     except Exception as e:
