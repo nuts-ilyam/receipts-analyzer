@@ -2,7 +2,6 @@ import logging
 
 from openai.types.chat import ChatCompletionSystemMessageParam, ChatCompletionUserMessageParam, ChatCompletion
 
-from core.config import db_session
 from sqlalchemy import text, func, select
 import json
 
@@ -11,7 +10,7 @@ from llm.prompts import user_prompt, system_prompt
 from llm.schemas import response_format
 from db.models import Product
 from openai import OpenAI
-from core.config import settings
+from db.session import settings, db_session
 from core.logging import time_logging
 
 logger = logging.getLogger(__name__)
