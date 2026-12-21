@@ -2,21 +2,21 @@ import logging
 
 from openai.types.chat import ChatCompletionSystemMessageParam, ChatCompletionUserMessageParam, ChatCompletion
 
-from sqlalchemy import text, func, select
-import json
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE, LLM_CONFIDENCE_THRESHOLD
 from llm.prompts import user_prompt, system_prompt
 from llm.schemas import response_format, CandidateMatch
 from db.models import Product
 from openai import OpenAI
-from db.session import settings, db_session
+from db.session import settings
 from core.logging import time_logging
 
 logger = logging.getLogger(__name__)
 
-def get_llm_candidates(search_product_name: str) -> dict[int, str] | None:
-    with db_session() as db:
+def get_llm_candidates(session:Session,
+                       search_product_name: str) -> dict[int, str] | None:
 
         score_col = func.similarity(Product.name, search_product_name).label("score")
 
@@ -30,7 +30,7 @@ def get_llm_candidates(search_product_name: str) -> dict[int, str] | None:
             .limit(DUPL_LIMIT)
         )
         # if empty
-        result = db.execute(stmt).all()
+        result = session.execute(stmt).all()
         if result:
             candidates_dict = {x[0]: x[1] for x in result}
             return candidates_dict
@@ -78,8 +78,8 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
     return response
 
 
-def get_matched_product_id(product_name: str) -> int | None:
-    llm_candidates_dict = get_llm_candidates(product_name)
+def get_matched_product_id(session:Session, product_name: str) -> int | None:
+    llm_candidates_dict = get_llm_candidates(session, product_name)
     if not llm_candidates_dict:
         return None
 
