@@ -1,6 +1,6 @@
 from pathlib import Path
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "product_classifier_lr.joblib"
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "product_classifier_lr_v1.joblib"
 MIN_CONFIDENCE = 0.3
 
 CATEGORY_KEYWORDS = {
