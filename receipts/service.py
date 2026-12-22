@@ -29,11 +29,11 @@ def get_parser(msg: MailMessage):
 
 def run_email_processing(messages: List[MailMessage]):
     counter = 0
-
-    for message in messages:
-        result = process_message(message)
-        if result:
-            counter += 1
+    with db_session() as db:
+        for message in messages:
+            result = process_message(db, message)
+            if result:
+                counter += 1
 
     return counter
 
@@ -44,40 +44,40 @@ def get_product_ids_by_name(session: Session, names: List) -> dict:
     return {name: product_id for name, product_id in existing_products}
 
 
-def resolve_unmatched_product_id(session, unmatched_name):
-    product_id = get_matched_product_id(unmatched_name)
+def resolve_unmatched_product_id(session:Session, unmatched_name):
+    product_id = get_matched_product_id(session, unmatched_name)
     if not product_id:
         product_id = create_product(session, unmatched_name)
 
     return product_id
 
 
-def process_message(message) -> bool:
+def process_message(session: Session, message) -> bool:
     parser = get_parser(message)
 
     if parser is None:
         return False
 
     parsed_receipt = parser.get_parsed_receipt()
-    with db_session() as db:
-        exist = receipt_exist(db, store=parsed_receipt.store,
-                                 purchase_datetime=parsed_receipt.purchase_datetime)
-        if exist:
-            logger.info(f'Receipt with {parsed_receipt.store}, '
-                        f' {parsed_receipt.purchase_datetime} already exists.')
-            return False
+    exist = receipt_exist(session, store=parsed_receipt.store,
+                             purchase_datetime=parsed_receipt.purchase_datetime)
+    if exist:
+        logger.info(f'Receipt with {parsed_receipt.store}, '
+                    f' {parsed_receipt.purchase_datetime} already exists.')
+        return False
 
-        receipt_id = insert_receipt(db, parsed_receipt, message.html)
-        names = [item.norm_name for item in parsed_receipt.items]
-        product_ids = get_product_ids_by_name(db, names)
-        unmatched_names = names - product_ids.keys()
-        for name in unmatched_names:
-            product_ids[name] = resolve_unmatched_product_id(db, name)
+    receipt_id = insert_receipt(session, parsed_receipt, message.html)
+    names = [item.norm_name for item in parsed_receipt.items]
+    product_ids = get_product_ids_by_name(session, names)
+    unmatched_names = names - product_ids.keys()
+    for name in unmatched_names:
+        product_ids[name] = resolve_unmatched_product_id(session, name)
 
-        insert_receipt_items(session=db, receipt_id=receipt_id,
-                             items=parsed_receipt.items, product_ids=product_ids)
-        logger.info(f'All Items commited for receipt_id={receipt_id}')
-        db.commit()
+    insert_receipt_items(session=session, receipt_id=receipt_id,
+                         items=parsed_receipt.items, product_ids=product_ids)
+
+    session.commit()
+    logger.info(f'All Items commited for receipt_id={receipt_id}')
     return True
 
 
