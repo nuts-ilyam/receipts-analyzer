@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from datetime import datetime
 
-from db.models import ReceiptItem, Receipts, Product
+from db.models import ReceiptItem, Receipts, Product, ProductAlias
 from receipts.parser import ParsedReceipt, Item
 
 logger = logging.getLogger(__name__)
@@ -122,3 +122,8 @@ def insert_product(
     logger.info(f'New Product {product_name}, with category={category} onboarded.')
 
     return new_product.id
+
+def get_product_id_by_alias(session: Session, alias: str) -> int | None:
+    stmt = select(ProductAlias.product_id).where(ProductAlias.alias == alias)
+    product_id = session.scalar(stmt)
+    return product_id
