@@ -1,5 +1,5 @@
 from sqlalchemy import (MetaData, Column, Integer, String, DateTime, Float, Text, text, ForeignKey, func, Boolean,
-                        BigInteger)
+                        BigInteger, UniqueConstraint)
 from sqlalchemy.orm import declarative_base
 
 
@@ -28,6 +28,14 @@ class Receipts(Base):
     fiscal_drive_number = Column(String(16), nullable=True)
     fiscal_document_number = Column(BigInteger, nullable=True)
     fiscal_sign = Column(String(10), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "fiscal_drive_number",
+            "fiscal_document_number",
+            name="uq_receipts_fiscal_identity",
+        ),
+    )
 
 
 
