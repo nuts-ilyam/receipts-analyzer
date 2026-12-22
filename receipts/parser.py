@@ -22,6 +22,9 @@ class ParsedReceipt:
     purchase_datetime: datetime
     total: Decimal
     items: list[Item]
+    fiscal_drive_number: str
+    fiscal_document_number: int
+    fiscal_sign: str
 
 
 class Parser:
@@ -46,6 +49,34 @@ class Parser:
     def _get_purchase_datetime(self) -> datetime:
         pass
 
+    def _get_fiscal_drive_number(self) -> str:
+        return self._extract_fiscal_value(
+            r"(?<!\w)ФН\s*[:№]?\s*#?\s*([0-9]{16})(?![0-9])"
+        )
+
+    def _get_fiscal_document_number(self) -> int:
+        return int(self._extract_fiscal_value(
+            r"(?<!\w)ФД\s*[:№]?\s*#?\s*([0-9]+)(?![0-9])"
+        ))
+
+    def _get_fiscal_sign(self) -> str:
+        return self._extract_fiscal_value(
+            r"(?<!\w)ФПД?\s*[:№]?\s*#?\s*([0-9]+)(?![0-9])"
+        )
+
+    def _extract_fiscal_value(self, pattern: str) -> str:
+        """Extract a unique fiscal identifier from receipt text."""
+        matches = set(re.findall(
+            pattern,
+            self._get_text(),
+            flags=re.IGNORECASE,
+        ))
+
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous fiscal identifier")
+
+        return matches.pop()
+
     def get_parsed_receipt(self):
 
         return ParsedReceipt(
@@ -53,7 +84,10 @@ class Parser:
             address=self._get_store_address(),
             purchase_datetime=self._get_purchase_datetime(),
             total=self._get_total(),
-            items=self._get_receipt_items()
+            items=self._get_receipt_items(),
+            fiscal_drive_number=self._get_fiscal_drive_number(),
+            fiscal_document_number=self._get_fiscal_document_number(),
+            fiscal_sign=self._get_fiscal_sign(),
         )
 
 

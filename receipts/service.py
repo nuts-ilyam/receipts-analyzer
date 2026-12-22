@@ -6,7 +6,7 @@ from imap_tools import MailMessage
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db.crud import receipt_exist, insert_receipt, insert_receipt_items, insert_product
+from db.crud import receipt_exists, insert_receipt, insert_receipt_items, insert_product
 from llm.product_matching import get_matched_product_id
 from ml.utils import get_category
 from db.session import db_session
@@ -71,8 +71,10 @@ def process_message(session: Session, message) -> bool:
         return False
 
     parsed_receipt = parser.get_parsed_receipt()
-    exist = receipt_exist(session, store=parsed_receipt.store,
-                             purchase_datetime=parsed_receipt.purchase_datetime)
+    exist = receipt_exists(session,
+                               fiscal_document_number=parsed_receipt.fiscal_document_number,
+                               fiscal_drive_number=parsed_receipt.fiscal_drive_number
+                               )
     if exist:
         logger.info(f'Receipt with {parsed_receipt.store}, '
                     f' {parsed_receipt.purchase_datetime} already exists.')
