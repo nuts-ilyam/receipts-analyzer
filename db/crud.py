@@ -29,17 +29,20 @@ def insert_receipt_items(
     Notes:
         Flushes pending changes. The caller manages the transaction.
     """
+    insert_items = []
     for item in items:
         product_id=product_ids[item.norm_name]
-        session.add(ReceiptItem(
+
+        insert_items.append(ReceiptItem(
             raw_product_name=item.raw_name,
             product_id=product_id,
             norm_product_name=item.norm_name,
             quantity=item.quantity,
-            price=item.unit_price,
+            price=item.total_item_price,
             receipt_id=receipt_id
         ))
-        logger.info(f'New item {item.norm_name} with product_id={product_id} added.')
+        logger.debug(f'New item {item.norm_name} with product_id={product_id} added.')
+    session.add_all(insert_items)
     session.flush()
 
 
