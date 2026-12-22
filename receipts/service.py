@@ -11,7 +11,7 @@ from llm.product_matching import get_matched_product_id_by_llm
 from ml.utils import get_category
 from db.session import db_session
 from db.models import Product
-from receipts.parser import LentaParser, MagnitParser, VkusvillParser, Parser, VkusvillOfdParser
+from receipts.parser import LentaParser, MagnitParser, VkusvillParser, Parser, VkusvillOfdParser, X5Parser
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,10 @@ def get_parser(msg: MailMessage):
         parser = MagnitParser(msg.html)
     elif "вкусвилл" in header.casefold():
         parser = get_vkusvill_parser(msg.html)
+    elif "агроторг" in header.casefold():
+        parser = X5Parser(msg.html, store_name="Pyaterochka")
+    elif "перекресток" in header.casefold().replace("ё", "е"):
+        parser = X5Parser(msg.html, store_name="Perekrestok")
     else:
         return None
 
