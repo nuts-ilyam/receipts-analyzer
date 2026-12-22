@@ -79,12 +79,7 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
     return response
 
 
-def get_matched_product_id(session:Session, product_name: str) -> int | None:
-    product_id = get_product_id_by_alias(session, alias=product_name)
-
-    if product_id:
-        return product_id
-
+def get_matched_product_id_by_llm(session:Session, product_name: str) -> int | None:
     llm_candidates_dict = get_llm_candidates(session, product_name)
     if not llm_candidates_dict:
         return None

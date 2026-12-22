@@ -6,8 +6,8 @@ from imap_tools import MailMessage
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db.crud import receipt_exists, insert_receipt, insert_receipt_items, insert_product
-from llm.product_matching import get_matched_product_id
+from db.crud import receipt_exists, insert_receipt, insert_receipt_items, insert_product, get_product_id_by_alias
+from llm.product_matching import get_matched_product_id_by_llm
 from ml.utils import get_category
 from db.session import db_session
 from db.models import Product
@@ -57,7 +57,12 @@ def get_product_ids_by_name(session: Session, names: List) -> dict:
 
 
 def resolve_unmatched_product_id(session:Session, unmatched_name):
-    product_id = get_matched_product_id(session, unmatched_name)
+    product_id = get_product_id_by_alias(session, alias=unmatched_name)
+
+    if product_id:
+        return product_id
+
+    product_id = get_matched_product_id_by_llm(session, unmatched_name)
     if not product_id:
         product_id = create_product(session, unmatched_name)
 

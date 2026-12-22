@@ -132,6 +132,15 @@ def insert_product(
     return new_product.id
 
 def get_product_id_by_alias(session: Session, alias: str) -> int | None:
+    """Find a canonical product ID by its normalized alternative name.
+
+    Args:
+        session: Active SQLAlchemy session.
+        alias: Normalized alternative product name.
+
+    Returns:
+        The matching product ID, or None if the alias does not exist.
+    """
     stmt = select(ProductAlias.product_id).where(ProductAlias.alias == alias)
     product_id = session.scalar(stmt)
     return product_id
