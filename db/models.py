@@ -63,3 +63,15 @@ class ReceiptItem(Base):
     price = Column(Float, nullable=False)
     # unit_price
 
+
+class ProductAlias(Base):
+    """Represent an alternative name for a canonical product."""
+
+    __tablename__ = "product_aliases"
+
+    id = Column(Integer, primary_key=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False,)
+    alias = Column(String, unique=True, nullable=False)
+    is_verified = Column(Boolean, nullable=False, server_default=text("false"))
+    created_at = Column(DateTime, server_default=func.now())
+

@@ -5,6 +5,7 @@ from openai.types.chat import ChatCompletionSystemMessageParam, ChatCompletionUs
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from db.crud import get_product_id_by_alias
 from llm.constants import DUPL_FILTER_THRESHOLD, DUPL_LIMIT, MODEL_TEMPERATURE, LLM_CONFIDENCE_THRESHOLD
 from llm.prompts import user_prompt, system_prompt
 from llm.schemas import response_format, CandidateMatch
@@ -78,7 +79,7 @@ def request_llm(product_name: str, candidates: dict[int, str]) -> ChatCompletion
     return response
 
 
-def get_matched_product_id(session:Session, product_name: str) -> int | None:
+def get_matched_product_id_by_llm(session:Session, product_name: str) -> int | None:
     llm_candidates_dict = get_llm_candidates(session, product_name)
     if not llm_candidates_dict:
         return None
