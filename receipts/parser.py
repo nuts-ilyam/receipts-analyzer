@@ -290,3 +290,96 @@ class VkusvillParser(Parser):
                                  norm_name=normalize_product_name(name)))
 
         return products
+
+
+class VkusvillOfdParser(Parser):
+    """Parse Vkusvill receipts issued in the OFD.ru HTML format."""
+
+    MONTHS = (
+        "января", "февраля", "марта", "апреля",
+        "мая", "июня", "июля", "августа",
+        "сентября", "октября", "ноября", "декабря",
+    )
+
+    def _get_store_name(self) -> str:
+        return "Vkusvill"
+
+    @staticmethod
+    def _parse_decimal(value: str) -> Decimal:
+        value = re.sub(r"[\s₽]", "", value)
+        return Decimal(value.replace(",", "."))
+
+    def _get_total(self) -> Decimal:
+        element = self.soup.select_one("td.ab")
+
+        if element is None:
+            raise ValueError("Receipt total not found")
+
+        return self._parse_decimal(element.get_text("", strip=True))
+
+    def _get_purchase_datetime(self) -> datetime:
+        element = self.soup.select_one("td.vv.vz")
+
+        if element is None:
+            raise ValueError("Purchase datetime not found")
+
+        match = re.fullmatch(
+            r"(\d{1,2})\s+([а-яё]+)\s+(\d{4}),\s+(\d{2}):(\d{2})",
+            element.get_text(" ", strip=True),
+            flags=re.IGNORECASE,
+        )
+
+        if not match:
+            raise ValueError("Invalid purchase datetime format")
+
+        day, month, year, hour, minute = match.groups()
+
+        return datetime(
+            int(year),
+            self.MONTHS.index(month.lower()) + 1,
+            int(day),
+            int(hour),
+            int(minute),
+        )
+
+    def _get_receipt_items(self) -> list[Item]:
+        items = []
+
+        for element in self.soup.select("td.it.in"):
+            name = element.get_text(" ", strip=True)
+
+            name_row = element.find_parent("tr")
+            price_row = name_row.find_next_sibling("tr")
+
+            if price_row is None:
+                raise ValueError(f"Price row missing for {name}")
+
+            details = price_row.select_one("td.id")
+            total = price_row.select_one("td.iv")
+
+            if details is None or total is None:
+                raise ValueError(f"Price details missing for {name}")
+
+            match = re.fullmatch(
+                r"(\d+(?:[.,]\d+)?)\s*[^\d×]*×\s*"
+                r"(\d+(?:[.,]\d+)?)\s*₽",
+                details.get_text(" ", strip=True),
+            )
+
+            if not match:
+                raise ValueError(f"Invalid quantity or price for {name}")
+
+            items.append(Item(
+                raw_name=name,
+                norm_name=normalize_product_name(name),
+                quantity=self._parse_decimal(match.group(1)),
+                unit_price=self._parse_decimal(match.group(2)),
+                total_item_price=self._parse_decimal(
+                    total.get_text(" ", strip=True)
+                ),
+            ))
+
+        if not items:
+            raise ValueError("No receipt items found")
+
+        return items

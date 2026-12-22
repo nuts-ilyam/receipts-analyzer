@@ -1,6 +1,7 @@
 import logging
 from typing import List
 
+from bs4 import BeautifulSoup
 from imap_tools import MailMessage
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,18 +11,29 @@ from llm.product_matching import get_matched_product_id
 from ml.utils import get_category
 from db.session import db_session
 from db.models import Product
-from receipts.parser import LentaParser, MagnitParser, VkusvillParser
+from receipts.parser import LentaParser, MagnitParser, VkusvillParser, Parser, VkusvillOfdParser
 
 logger = logging.getLogger(__name__)
 
+def get_vkusvill_parser(html: str) -> Parser:
+    soup = BeautifulSoup(html, "html.parser")
+
+    if soup.select_one("td.dt") and soup.select_one("td.ab"):
+        return VkusvillOfdParser(html)
+
+    if "ДАТА ВЫДАЧИ" in soup.get_text(" ", strip=True):
+        return VkusvillParser(html)
+
+    raise ValueError("Unsupported Vkusvill receipt format")
+
 def get_parser(msg: MailMessage):
     header = msg.subject
-    if "Лента" in header:
+    if "лента" in header.casefold():
         parser = LentaParser(msg.html)
-    elif "МАГНИТ" in header:
+    elif "магнит" in header.casefold():
         parser = MagnitParser(msg.html)
-    elif "Вкусвилл" in header:
-        parser = VkusvillParser(msg.html)
+    elif "вкусвилл" in header.casefold():
+        parser = get_vkusvill_parser(msg.html)
     else:
         return None
 
