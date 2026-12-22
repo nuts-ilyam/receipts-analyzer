@@ -2,7 +2,6 @@ import logging
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from datetime import datetime
 
 from db.models import ReceiptItem, Receipts, Product
 from receipts.parser import ParsedReceipt, Item
@@ -68,7 +67,11 @@ def insert_receipt(
                            raw_html=html,
                            store_name=receipt.store,
                            store_address=receipt.address,
-                           total_price=receipt.total)
+                           total_price=receipt.total,
+                           fiscal_drive_number=receipt.fiscal_drive_number,
+                           fiscal_document_number=receipt.fiscal_document_number,
+                           fiscal_sign=receipt.fiscal_sign,
+                           )
     session.add(new_receipt)
     session.flush()
     logger.info(f'New Receipt with id={new_receipt.id},store={new_receipt.store_name},'
@@ -76,23 +79,28 @@ def insert_receipt(
     return new_receipt.id
 
 
-def receipt_exist(
+def receipt_exists(
         session: Session,
-        purchase_datetime: datetime,
-        store: str) -> bool:
-    """Check whether a receipt already exists.
-    Args:
-        session: Active SQLAlchemy session.
-        purchase_datetime: Date and time of the purchase.
-        store: Store name.
+        fiscal_drive_number: str,
+        fiscal_document_number: int) -> bool:
+    """Check whether a receipt exists by its fiscal identifiers.
 
-    Returns:
-        True if a receipt with the given store and purchase
-        datetime exists, otherwise False.
-    """
+Args:
+    session: Active SQLAlchemy session.
+    fiscal_drive_number: Fiscal drive serial number (FN).
+    fiscal_document_number: Fiscal document number (FD).
+
+Returns:
+    True if a receipt with the given fiscal identifiers exists,
+    otherwise False.
+
+Notes:
+    Historical receipts with missing fiscal identifiers
+    cannot be matched by this lookup.
+"""
     stmt = select(Receipts).where(
-        Receipts.purchase_date == purchase_datetime,
-        Receipts.store_name == store).exists()  #
+        Receipts.fiscal_drive_number == fiscal_drive_number,
+        Receipts.fiscal_document_number == fiscal_document_number).exists()  #
 
     return bool(session.scalar(select(stmt)))
 
