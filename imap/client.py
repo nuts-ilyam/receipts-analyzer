@@ -1,9 +1,8 @@
-from typing import List
-
 from imap_tools import MailBox, AND, MailMessage
 
 from core.logging import time_logging
 
+IMAP_TIMEOUT = 30
 
 class EmailClient:
     def __init__(self,
@@ -16,32 +15,34 @@ class EmailClient:
         self.password = password
         self.folder = folder
 
-    @time_logging()
-    def get_unread_messages(self):
+    def _fetch_messages(self, criteria) -> list[MailMessage]:
+        """Fetch messages matching the supplied IMAP search criteria.
 
-        with MailBox(self.host).login(
-                    self.username,
-                    self.password,
-                    initial_folder=self.folder) as mailbox:
-            messages = mailbox.fetch(
-                AND(seen=False),
-                mark_seen=False,
-            )
+        Args:
+            criteria: IMAP search criteria used to filter messages.
 
-            return list(messages)
+        Returns:
+            A list of matching email messages.
 
-    def get_messages_from(self, sender: str) -> List[MailMessage]:
-        with MailBox(self.host).login(
+        Notes:
+            Messages retain their original read status.
+            The mailbox connection is closed after retrieval.
+        """
+        with MailBox(self.host, timeout=IMAP_TIMEOUT).login(
                 self.username,
                 self.password,
                 initial_folder=self.folder,
         ) as mailbox:
-            messages = mailbox.fetch(
-                AND(
-                    seen=False,
-                    from_=sender,
-                ),
-                mark_seen=False,
+            return list(
+                mailbox.fetch(criteria, mark_seen=False)
             )
 
-            return list(messages)
+    @time_logging()
+    def get_unread_messages(self) -> list[MailMessage]:
+        return self._fetch_messages(AND(seen=False))
+
+    @time_logging()
+    def get_unread_messages_from(self, sender: str) -> list[MailMessage]:
+        return self._fetch_messages(
+            AND(seen=False, from_=sender)
+        )
