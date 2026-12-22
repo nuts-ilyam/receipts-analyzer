@@ -1,4 +1,5 @@
-from sqlalchemy import MetaData, Column, Integer, String, DateTime, Float, Text, text, ForeignKey, func, Boolean
+from sqlalchemy import (MetaData, Column, Integer, String, DateTime, Float, Text, text, ForeignKey, func, Boolean,
+                        BigInteger)
 from sqlalchemy.orm import declarative_base
 
 
@@ -24,6 +25,10 @@ class Receipts(Base):
     store_name = Column(String, nullable=False)
     store_address = Column(String)
     total_price = Column(Float)
+    fiscal_drive_number = Column(String(16), nullable=True)
+    fiscal_document_number = Column(BigInteger, nullable=True)
+    fiscal_sign = Column(String(10), nullable=True)
+
 
 
 class Product(Base):
