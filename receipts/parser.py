@@ -417,3 +417,124 @@ class VkusvillOfdParser(Parser):
             raise ValueError("No receipt items found")
 
         return items
+
+class X5Parser(Parser):
+    """Parse electronic receipts from X5 Group retail stores."""
+
+    PRICE_PATTERN = re.compile(
+        r"(\d+(?:[.,]\d+)?)\s*[*×xх]\s*"
+        r"(\d+(?:[.,]\d+)?)\s*[^\d=]*=\s*"
+        r"(\d+(?:[.,]\d+)?)"
+    )
+
+    def __init__(self, html: str, store_name: str):
+        super().__init__(html)
+        self.store_name = store_name
+
+    def _get_rows(self) -> list[tuple[str, str]]:
+        rows = []
+        for row in self.soup.find_all("tr"):
+            if row.find("tr"):
+                continue
+
+            cells = row.find_all("td", recursive=False)
+
+            if len(cells) == 2:
+                rows.append(tuple(
+                    cell.get_text(" ", strip=True)
+                    for cell in cells
+                ))
+        return rows
+
+    def _get_field(self, label: str) -> str:
+        values = {
+            value
+            for key, value in self._get_rows()
+            if key.casefold() == label.casefold()
+        }
+
+        if len(values) != 1 or not next(iter(values)):
+            raise ValueError(f"Missing or ambiguous field: {label}")
+
+        return next(iter(values))
+
+    def _get_store_name(self) -> str:
+        return self.store_name
+
+    def _get_store_address(self) -> str:
+        for row in self.soup.find_all("tr"):
+            if row.find("tr"):
+                continue
+
+            name = row.get_text(" ", strip=True)
+            name = name.casefold().replace("ё", "е")
+
+            if "агроторг" not in name and "перекресток" not in name:
+                continue
+
+            for sibling in row.find_next_siblings("tr"):
+                address = sibling.get_text(" ", strip=True)
+
+                if address:
+                    return address
+
+        raise ValueError("Store address not found")
+
+    @staticmethod
+    def _parse_decimal(value: str) -> Decimal:
+        return Decimal(value.replace(",", "."))
+
+    def _get_purchase_datetime(self) -> datetime:
+        value = self._get_field("Дата | Время")
+        value = re.sub(r"\s*\|\s*", " ", value)
+
+        return datetime.strptime(value, "%d.%m.%Y %H:%M")
+
+    def _get_total(self) -> Decimal:
+        return self._parse_decimal(self._get_field("Итог"))
+
+    def _get_fiscal_drive_number(self) -> str:
+        return self._get_field("ФН")
+
+    def _get_fiscal_document_number(self) -> int:
+        return int(self._get_field("ФД"))
+
+    def _get_fiscal_sign(self) -> str:
+        return self._get_field("ФПД")
+
+    def _get_receipt_items(self) -> list[Item]:
+        items = []
+        name = None
+
+        for label, value in self._get_rows():
+            if re.fullmatch(r"\d+\s*\.", label):
+                if name is not None:
+                    raise ValueError("Missing price row")
+
+                name = re.sub(r"^\[[МM][+-]?\]\s*", "", value)
+
+            elif label.casefold() == "цена * кол":
+                match = self.PRICE_PATTERN.fullmatch(value)
+
+                if name is None or match is None:
+                    raise ValueError("Invalid item price row")
+
+                price, quantity, total = map(
+                    self._parse_decimal,
+                    match.groups(),
+                )
+
+                items.append(Item(
+                    raw_name=name,
+                    norm_name=normalize_product_name(name),
+                    quantity=quantity,
+                    unit_price=price,
+                    total_item_price=total,
+                ))
+
+                name = None
+
+        if name is not None or not items:
+            raise ValueError("Incomplete receipt items")
+
+        return items
